@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222"><meta name="generator" content="Hexo 7.2.0">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/swing_logo.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon.ico">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon.ico">
+  <link rel="mask-icon" href="/images/swing_logo.png" color="#222">
+  <meta name="google-site-verification" content="uoL1t-yrbhPowL65E-xnG5D1FNLOwghJsIG6iqHrEsc">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha256-wiz7ZSCn/btzhjKDQBms9Hx4sSeUYsDrTLg7roPstac=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"log.swuswing.com","root":"/","images":"/images","scheme":"Muse","darkmode":false,"version":"8.19.2","exturl":true,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"copycode":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"}}</script><script src="/js/config.js"></script>
+
+    <meta name="description" content="1. 취약점 개요CVE-2025-32463은 sudo의 chroot 처리 과정에서 발생하는 로컬 권한 상승 취약점이다. 공격자가 제어하는 디렉터리를 정책 평가 과정에서 프로세스의 루트로 적용하면, 이후 사용자·그룹 정보 조회에 사용되는 NSS 설정이 공격자의 영향을 받을 수 있다. 본 보고서는 sudo 1.9.16p2의 소스를 바탕으로 실제 루트 변경과 그">
+<meta property="og:type" content="article">
+<meta property="og:title" content="[SEED 9월호] CVE-2025-32463: sudo chroot의 NSS 설정 악용을 통한 로컬 권한 상승 분석">
+<meta property="og:url" content="https://log.swuswing.com/2026/09/26/3313_260926/index.html">
+<meta property="og:site_name" content="SW1NGL0G">
+<meta property="og:description" content="1. 취약점 개요CVE-2025-32463은 sudo의 chroot 처리 과정에서 발생하는 로컬 권한 상승 취약점이다. 공격자가 제어하는 디렉터리를 정책 평가 과정에서 프로세스의 루트로 적용하면, 이후 사용자·그룹 정보 조회에 사용되는 NSS 설정이 공격자의 영향을 받을 수 있다. 본 보고서는 sudo 1.9.16p2의 소스를 바탕으로 실제 루트 변경과 그">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://log.swuswing.com/images/3313_260926_image1.png">
+<meta property="og:image" content="https://log.swuswing.com/images/3313_260926_image2.png">
+<meta property="og:image" content="https://log.swuswing.com/images/3313_260926_image3.png">
+<meta property="og:image" content="https://log.swuswing.com/images/3313_260926_image4.png">
+<meta property="og:image" content="https://log.swuswing.com/images/3313_260926_image5.png">
+<meta property="og:image" content="https://log.swuswing.com/images/3313_260926_image6.png">
+<meta property="og:image" content="https://log.swuswing.com/images/3313_260926_image7.png">
+<meta property="og:image" content="https://log.swuswing.com/images/3313_260926_image7.png">
+<meta property="og:image" content="https://log.swuswing.com/images/3313_260926_image9.png">
+<meta property="og:image" content="https://log.swuswing.com/images/3313_260926_image10.png">
+<meta property="og:image" content="https://log.swuswing.com/images/3313_260926_image11.png">
+<meta property="og:image" content="https://log.swuswing.com/images/3313_260926_image12.png">
+<meta property="og:image" content="https://log.swuswing.com/images/3313_260926_image13.png">
+<meta property="og:image" content="https://log.swuswing.com/images/3313_260926_image14.png">
+<meta property="og:image" content="https://log.swuswing.com/images/3313_260926_image15.png">
+<meta property="article:published_time" content="2026-09-26T11:00:00.000Z">
+<meta property="article:modified_time" content="2026-09-30T10:08:51.708Z">
+<meta property="article:author" content="SWING">
+<meta property="article:tag" content="CVE">
+<meta property="article:tag" content="취약점">
+<meta property="article:tag" content="sudo">
+<meta property="article:tag" content="NSS 설정">
+<meta property="article:tag" content="로컬 권한 상승">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://log.swuswing.com/images/3313_260926_image1.png">
+
+
+<link rel="canonical" href="https://log.swuswing.com/2026/09/26/3313_260926/">
+
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"https://log.swuswing.com/2026/09/26/3313_260926/","path":"2026/09/26/3313_260926/","title":"[SEED 9월호] CVE-2025-32463: sudo chroot의 NSS 설정 악용을 통한 로컬 권한 상승 분석"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>[SEED 9월호] CVE-2025-32463: sudo chroot의 NSS 설정 악용을 통한 로컬 권한 상승 분석 | SW1NGL0G</title>
+  
+
+
+
+
+
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+<link rel="alternate" href="/rss2.xml" title="SW1NGL0G" type="application/rss+xml">
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="Toggle navigation bar" role="button">
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">SW1NGL0G</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="Search" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          Table of Contents
+        </li>
+        <li class="sidebar-nav-overview">
+          Overview
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#1-%EC%B7%A8%EC%95%BD%EC%A0%90-%EA%B0%9C%EC%9A%94"><span class="nav-number">1.</span> <span class="nav-text">1. 취약점 개요</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#2-%EA%B4%80%EB%A0%A8-%EA%B0%9C%EB%85%90"><span class="nav-number">2.</span> <span class="nav-text">2. 관련 개념</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#2-1-sudo%EC%99%80-%EB%AA%85%EB%A0%B9-%EA%B2%BD%EB%A1%9C-%ED%83%90%EC%83%89"><span class="nav-number">2.1.</span> <span class="nav-text">2.1. sudo와 명령 경로 탐색</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-2-chroot"><span class="nav-number">2.2.</span> <span class="nav-text">2.2. chroot</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-3-NSS"><span class="nav-number">2.3.</span> <span class="nav-text">2.3. NSS</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#3-Root-Cause-%EB%B6%84%EC%84%9D"><span class="nav-number">3.</span> <span class="nav-text">3. Root Cause 분석</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#3-1-%EB%AA%85%EB%A0%B9-%EA%B2%BD%EB%A1%9C-%EA%B2%B0%EC%A0%95-%EA%B3%BC%EC%A0%95%EC%9D%98-%EC%8B%A4%EC%A0%9C-%EB%A3%A8%ED%8A%B8-%EB%B3%80%EA%B2%BD"><span class="nav-number">3.1.</span> <span class="nav-text">3.1. 명령 경로 결정 과정의 실제 루트 변경</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-2-%EC%8B%A4%EC%A0%9C-%EB%A3%A8%ED%8A%B8%EB%A5%BC-%EB%B3%80%EA%B2%BD%ED%95%98%EB%8A%94-%ED%95%B5%EC%8B%AC-%ED%98%B8%EC%B6%9C"><span class="nav-number">3.2.</span> <span class="nav-text">3.2. 실제 루트를 변경하는 핵심 호출</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-3-%EB%AA%85%EB%A0%B9-%EA%B2%BD%EB%A1%9C-%ED%83%90%EC%83%89%EC%97%90%EC%84%9C-%EA%B7%B8%EB%A3%B9-%EC%A0%95%EB%B3%B4%EA%B0%80-%ED%95%84%EC%9A%94%ED%95%9C-%EC%9D%B4%EC%9C%A0"><span class="nav-number">3.3.</span> <span class="nav-text">3.3. 명령 경로 탐색에서 그룹 정보가 필요한 이유</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-4-%EC%83%88-%EA%B7%B8%EB%A3%B9-%EC%A1%B0%ED%9A%8C%EB%A1%9C-%EC%9D%B4%EC%96%B4%EC%A7%80%EB%8A%94-%EC%A1%B0%EA%B1%B4"><span class="nav-number">3.4.</span> <span class="nav-text">3.4. 새 그룹 조회로 이어지는 조건</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-5-libc%EC%99%80-NSS-%EC%B2%98%EB%A6%AC%EB%A1%9C%EC%9D%98-%EC%97%B0%EA%B2%B0"><span class="nav-number">3.5.</span> <span class="nav-text">3.5. libc와 NSS 처리로의 연결</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-6-%EC%8B%A0%EB%A2%B0-%EA%B2%BD%EA%B3%84-%EC%9C%84%EB%B0%98"><span class="nav-number">3.6.</span> <span class="nav-text">3.6. 신뢰 경계 위반</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#4-%EA%B3%B5%EA%B0%9C-PoC-%EB%B6%84%EC%84%9D"><span class="nav-number">4.</span> <span class="nav-text">4. 공개 PoC 분석</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#5-%EC%9E%AC%ED%98%84-%ED%99%98%EA%B2%BD-%EB%B0%8F-%EA%B2%B0%EA%B3%BC"><span class="nav-number">5.</span> <span class="nav-text">5. 재현 환경 및 결과</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#6-%ED%8C%A8%EC%B9%98-%EB%B6%84%EC%84%9D"><span class="nav-number">6.</span> <span class="nav-text">6. 패치 분석</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#6-1-%ED%8C%A8%EC%B9%98-%EC%A0%84%ED%9B%84%EC%9D%98-%EC%B2%98%EB%A6%AC-%EB%B0%A9%EC%8B%9D"><span class="nav-number">6.1.</span> <span class="nav-text">6.1. 패치 전후의 처리 방식</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-2-set-cmnd-path-%EC%9D%98-%EB%B3%80%EA%B2%BD"><span class="nav-number">6.2.</span> <span class="nav-text">6.2. set_cmnd_path()의 변경</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-3-%EA%B2%BD%EB%A1%9C-%EC%9D%B8%EC%9E%90-%EC%A0%84%EB%8B%AC%EA%B3%BC-%ED%8C%8C%EC%9D%BC-%EA%B2%80%EC%82%AC"><span class="nav-number">6.3.</span> <span class="nav-text">6.3. 경로 인자 전달과 파일 검사</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-4-%ED%8C%A8%EC%B9%98%EA%B0%80-%EA%B3%B5%EA%B2%A9-%EA%B2%BD%EB%A1%9C%EB%A5%BC-%EC%B0%A8%EB%8B%A8%ED%95%98%EB%8A%94-%EC%9D%B4%EC%9C%A0"><span class="nav-number">6.4.</span> <span class="nav-text">6.4. 패치가 공격 경로를 차단하는 이유</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#7-%EB%8C%80%EC%9D%91-%EB%B0%A9%EC%95%88"><span class="nav-number">7.</span> <span class="nav-text">7. 대응 방안</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#8-%EC%B0%B8%EA%B3%A0-%EB%AC%B8%ED%97%8C"><span class="nav-number">8.</span> <span class="nav-text">8. 참고 문헌</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">SWING</p>
+  <div class="site-description" itemprop="description"></div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">48</span>
+          <span class="site-state-item-name">posts</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">7</span>
+        <span class="site-state-item-name">categories</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">90</span>
+        <span class="site-state-item-name">tags</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <span class="exturl" data-url="bWFpbHRvOnN3dS5zd2luZ0BnbWFpbC5jb20=" title="E-Mail → mailto:swu.swing@gmail.com"><i class="fa fa-envelope fa-fw"></i>E-Mail</span>
+      </span>
+      <span class="links-of-author-item">
+        <span class="exturl" data-url="aHR0cHM6Ly93d3cuZmFjZWJvb2suY29tL0Bzd3Vzd2luZw==" title="FB Page → https:&#x2F;&#x2F;www.facebook.com&#x2F;@swuswing"><i class="fab fa-facebook fa-fw"></i>FB Page</span>
+      </span>
+      <span class="links-of-author-item">
+        <span class="exturl" data-url="aHR0cHM6Ly93d3cuaW5zdGFncmFtLmNvbS9zd2luZ19zd3U=" title="Instagram → https:&#x2F;&#x2F;www.instagram.com&#x2F;swing_swu"><i class="fab fa-instagram fa-fw"></i>Instagram</span>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+    <div class="sidebar-inner sidebar-blogroll">
+      <div class="links-of-blogroll animated">
+        <div class="links-of-blogroll-title"><i class="fa fa-globe fa-fw"></i>
+          Links
+        </div>
+        <ul class="links-of-blogroll-list">
+            <li class="links-of-blogroll-item">
+              <span class="exturl" data-url="aHR0cHM6Ly9zd3Vzd2luZy5jb20v" title="https:&#x2F;&#x2F;swuswing.com&#x2F;">SWING Official Website</span>
+            </li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="https://log.swuswing.com/2026/09/26/3313_260926/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="SWING">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="SW1NGL0G">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="[SEED 9월호] CVE-2025-32463: sudo chroot의 NSS 설정 악용을 통한 로컬 권한 상승 분석 | SW1NGL0G">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          [SEED 9월호] CVE-2025-32463: sudo chroot의 NSS 설정 악용을 통한 로컬 권한 상승 분석
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="far fa-user"></i>
+    </span>
+    <span class="post-meta-item-text">author: rennn</span>
+  </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-09-26 20:00:00" itemprop="dateCreated datePublished" datetime="2026-09-26T20:00:00+09:00">2026-09-26</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/S-E-E-D-series/" itemprop="url" rel="index"><span itemprop="name">S.E.E.D. series</span></a>
+        </span>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h1 id="1-취약점-개요"><a href="#1-취약점-개요" class="headerlink" title="1. 취약점 개요"></a>1. 취약점 개요</h1><p>CVE-2025-32463은 sudo의 chroot 처리 과정에서 발생하는 로컬 권한 상승 취약점이다. 공격자가 제어하는 디렉터리를 정책 평가 과정에서 프로세스의 루트로 적용하면, 이후 사용자·그룹 정보 조회에 사용되는 NSS 설정이 공격자의 영향을 받을 수 있다.</p>
+<p>본 보고서는 sudo 1.9.16p2의 소스를 바탕으로 실제 루트 변경과 그룹 조회의 호출 관계를 분석하고, 공식 패치가 해당 문제를 해결하는 방식을 살펴본다. 재현 결과는 Ubuntu VM 내부의 Docker 컨테이너에서 수행한 기존 실험을 기준으로 한다.</p>
+<span id="more"></span>
+
+<table>
+<thead>
+<tr>
+<th align="center"><strong>항목</strong></th>
+<th align="left"><strong>내용</strong></th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="center">CVE</td>
+<td align="left">CVE-2025-32463</td>
+</tr>
+<tr>
+<td align="center">대상</td>
+<td align="left">sudo</td>
+</tr>
+<tr>
+<td align="center">취약점 유형</td>
+<td align="left">로컬 권한 상승</td>
+</tr>
+<tr>
+<td align="center">영향받는 upstream 버전</td>
+<td align="left">1.9.14~1.9.17</td>
+</tr>
+<tr>
+<td align="center">수정 버전</td>
+<td align="left">1.9.17p1</td>
+</tr>
+<tr>
+<td align="center">관련 기능</td>
+<td align="left">-R, –chroot, NSS</td>
+</tr>
+<tr>
+<td align="center">영향</td>
+<td align="left">일반 로컬 사용자의 root 권한 획득 가능</td>
+</tr>
+</tbody></table>
+<p>발견자의 공개 분석에서는 해당 사용자에게 sudo 규칙이 정의되지 않은 환경에서도 악용 가능함을 제시하였다. 취약 버전 범위와 수정 버전도 해당 공개 자료에서 확인할 수 있다(Mirch, 2025).</p>
+<p><br><br></p>
+<h1 id="2-관련-개념"><a href="#2-관련-개념" class="headerlink" title="2. 관련 개념"></a>2. 관련 개념</h1><h2 id="2-1-sudo와-명령-경로-탐색"><a href="#2-1-sudo와-명령-경로-탐색" class="headerlink" title="2.1. sudo와 명령 경로 탐색"></a>2.1. sudo와 명령 경로 탐색</h2><p>sudo는 보안 정책에 따라 다른 사용자의 권한으로 명령을 실행하는 프로그램이다. 사용자의 요청을 처리할 때는 실행할 명령의 경로를 결정하고, 정책에 허용된 명령인지 검사해야 한다.</p>
+<p>이 과정에서 명령을 실행할 대상 사용자의 권한을 기준으로 경로를 탐색할 수 있다. 따라서 최종 명령 실행 이전에도 사용자 및 그룹 정보를 준비하는 처리가 발생한다.<br><br></p>
+<h2 id="2-2-chroot"><a href="#2-2-chroot" class="headerlink" title="2.2. chroot"></a>2.2. chroot</h2><p>chroot()는 프로세스가 절대 경로를 해석할 때 기준으로 사용하는 루트 디렉터리를 변경한다.</p>
+<p>예를 들어 루트가 <code>/tmp/example</code>로 변경되면, 이후 <code>/etc/nsswitch.conf</code>라는 절대 경로는 변경된 루트를 기준으로 해석된다. 이때 파일 경로의 기준이 바뀌는 것과 프로세스의 사용자 권한이 바뀌는 것은 별개의 동작이다.<br><br></p>
+<h2 id="2-3-NSS"><a href="#2-3-NSS" class="headerlink" title="2.3. NSS"></a>2.3. NSS</h2><p>NSS(Name Service Switch)는 사용자, 그룹, 호스트 등의 정보를 어떤 서비스에서 조회할지 결정하는 체계이다. glibc는 NSS 설정을 이용하여 필요한 조회 서비스를 선택하며, 서비스에 따라 공유 라이브러리를 로드할 수 있다.</p>
+<p>본 취약점에서 중요한 점은 높은 권한의 프로세스가 사용하는 설정의 신뢰성이다. 공격자가 작성한 설정이 사용자·그룹 조회에 반영되면, 공격자가 선택한 공유 라이브러리의 로드로 이어질 수 있다.<br><br><br></p>
+<h1 id="3-Root-Cause-분석"><a href="#3-Root-Cause-분석" class="headerlink" title="3. Root Cause 분석"></a>3. Root Cause 분석</h1><h2 id="3-1-명령-경로-결정-과정의-실제-루트-변경"><a href="#3-1-명령-경로-결정-과정의-실제-루트-변경" class="headerlink" title="3.1. 명령 경로 결정 과정의 실제 루트 변경"></a>3.1. 명령 경로 결정 과정의 실제 루트 변경</h2><p>분석 대상은 sudo 1.9.16p2이다. <code>plugins/sudoers/sudoers.c</code>의 <code>set_cmnd_path()</code>에서 runchroot가 지정되어 있으면 <code>pivot_root()</code>를 호출한 뒤 <code>resolve_cmnd()</code>를 수행하는 구조를 확인하였다(Sudo Project, n.d.-c).</p>
+<p><img src="/images/3313_260926_image1.png" alt="그림 1. sudo 1.9.16p2의 set_cmnd_path()에서 루트 변경 후 명령 경로를 탐색하는 흐름"></p>
+<center><span style="font-size: 90%;">그림 1. [sudo 1.9.16p2의 set_cmnd_path()에서 루트 변경 후 명령 경로를 탐색하는 흐름]</span><br><span style="font-size: 70%;"></span></center><br>
+
+<p>[1]에서 runchroot가 지정되었는지 검사하고, [2]에서 <code>pivot_root(runchroot, &amp;pivot_state)</code>를 호출한다. 성공하면 [3]의 <code>resolve_cmnd()</code>를 통해 명령 경로를 결정하며, 해당 처리가 끝난 뒤 [4]의 <code>unpivot_root(&amp;pivot_state)</code>를 통해 기존 루트와 작업 디렉터리 복원을 시도한다.</p>
+<p>이 구조에서는 명령 경로를 결정하기 위한 하위 처리가 변경된 루트를 기준으로 수행된다. 공식 패치 역시 이러한 루트 변경 이후의 사용자·그룹 조회를 문제로 지목한다(Sudo Project, n.d.-b).<br><br></p>
+<h2 id="3-2-실제-루트를-변경하는-핵심-호출"><a href="#3-2-실제-루트를-변경하는-핵심-호출" class="headerlink" title="3.2. 실제 루트를 변경하는 핵심 호출"></a>3.2. 실제 루트를 변경하는 핵심 호출</h2><p><code>pivot_root()</code>의 구현은 <code>plugins/sudoers/pivot.c</code>에 있다. 이 함수는 기존 루트와 작업 디렉터리를 저장한 뒤 <code>chroot(new_root)</code>를 호출한다.</p>
+<p><img src="/images/3313_260926_image2.png" alt="그림 2. pivot_root() 내부에서 실제 루트를 변경하는 chroot(new_root) 호출"></p>
+<center><span style="font-size: 90%;">그림 2. [pivot_root() 내부에서 실제 루트를 변경하는 chroot(new_root) 호출]</span><br><span style="font-size: 70%;"></span></center><br>
+
+<p>[1]에서 기존 루트와 작업 디렉터리를 파일 디스크립터로 저장한다. 이어서 [2]의 <code>chroot(new_root)</code>가 프로세스의 루트 디렉터리를 변경하고, [3]의 chdir(“&#x2F;“)가 작업 디렉터리를 변경된 루트의 &#x2F;로 이동한다.</p>
+<p>여기서 <code>pivot_root()</code>는 sudo 내부의 보조 함수이다. 실제 루트 변경을 수행하는 호출은 그 내부의 <code>chroot()</code>이다.<br><br></p>
+<h2 id="3-3-명령-경로-탐색에서-그룹-정보가-필요한-이유"><a href="#3-3-명령-경로-탐색에서-그룹-정보가-필요한-이유" class="headerlink" title="3.3. 명령 경로 탐색에서 그룹 정보가 필요한 이유"></a>3.3. 명령 경로 탐색에서 그룹 정보가 필요한 이유</h2><p><code>resolve_cmnd()</code>의 구현은 <code>plugins/sudoers/resolve_cmnd.c</code>에 있다. 이 함수는 <code>find_path()</code>를 호출하기 전에 <code>set_perms(ctx, PERM_RUNAS)</code>를 수행한다.</p>
+<p><img src="/images/3313_260926_image3.png" alt="그림 3. 명령 경로 탐색 이전에 실행 대상 사용자 권한을 설정하는 resolve_cmnd()"></p>
+<center><span style="font-size: 90%;">그림 3. [명령 경로 탐색 이전에 실행 대상 사용자 권한을 설정하는 resolve_cmnd()]</span><br><span style="font-size: 70%;"></span></center><br>
+
+<p>[1]에서 실행 대상 사용자의 권한으로 전환하기 위한 준비를 수행하고, [2]에서 해당 권한을 기준으로 명령 경로를 탐색한다. 명령을 찾지 못한 경우에는 [3]에서 호출한 사용자의 권한으로 전환한 뒤 [4]에서 명령 경로를 다시 탐색한다.</p>
+<p>실행 대상 사용자의 권한을 구성하려면 그룹 목록도 준비해야 한다. <code>plugins/sudoers/set_perms.c</code>의 PERM_RUNAS 분기에서는 이를 위해 <code>runas_setgroups(ctx)</code>를 호출한다.<br><br></p>
+<p><img src="/images/3313_260926_image4.png" alt="그림 4. PERM_RUNAS 처리에서 그룹 목록을 가져오고 적용하는 과정"></p>
+<center><span style="font-size: 90%;">그림 4. [PERM_RUNAS 처리에서 그룹 목록을 가져오고 적용하는 과정]</span><br><span style="font-size: 70%;"></span></center><br>
+
+<p>[1]의 <code>runas_setgroups()</code>는 [2]의 <code>runas_getgroups()</code>를 통해 실행 대상 사용자의 그룹 목록을 가져온다. 그룹 목록이 존재하고 그룹 유지 설정이 비활성화되어 있으면 [3]의 <code>sudo_setgroups()</code>를 호출하여 해당 그룹 목록을 프로세스에 적용한다.</p>
+<p>따라서 이 시점의 그룹 정보 처리는 명령 경로 탐색을 위한 권한 설정에서 비롯된다.<br><br></p>
+<h2 id="3-4-새-그룹-조회로-이어지는-조건"><a href="#3-4-새-그룹-조회로-이어지는-조건" class="headerlink" title="3.4. 새 그룹 조회로 이어지는 조건"></a>3.4. 새 그룹 조회로 이어지는 조건</h2><p><code>plugins/sudoers/match.c</code>의 <code>runas_getgroups()</code>는 그룹 유지 설정에 따라 동작을 구분한다.</p>
+<p><img src="/images/3313_260926_image5.png" alt="그림 5. 그룹 유지 설정에 따라 기존 목록 반환과 조회 결과 요청을 구분하는 runas_getgroups()"></p>
+<center><span style="font-size: 90%;">그림 5. [그룹 유지 설정에 따라 기존 목록 반환과 조회 결과 요청을 구분하는 runas_getgroups()]</span><br><span style="font-size: 70%;"></span></center><br>
+
+<p><code>def_preserve_groups</code>가 활성화되어 있으면 호출한 사용자의 기존 그룹 목록을 반환한다. 비활성화되어 있으면 실행 대상 사용자를 선택한 뒤 <code>sudo_get_gidlist(pw, ENTRY_TYPE_QUERIED)</code> 함수를 호출한다.</p>
+<p><code>ENTRY_TYPE_QUERIED</code>는 그룹 데이터베이스 조회로 얻은 목록을 요구한다. 다만 이 요청이 매번 새로운 조회로 이어지는 것은 아니다.</p>
+<p><code>plugins/sudoers/pwutil.c</code>의 <code>sudo_get_gidlist()</code>는 먼저 캐시를 검색한다. 적합한 항목이 있으면 기존 결과를 반환하고, 없으면 <code>make_gidlist_item()</code>을 호출한다.<br><br></p>
+<p><img src="/images/3313_260926_image6.png" alt="그림 6. 캐시가 없는 경우 그룹 목록 생성으로 이어지는 sudo_get_gidlist()"></p>
+<center><span style="font-size: 90%;">그림 6. [캐시가 없는 경우 그룹 목록 생성으로 이어지는 sudo_get_gidlist()]</span><br><span style="font-size: 70%;"></span></center><br>
+
+<p>이 함수 포인터의 기본 대상은 <code>sudo_make_gidlist_item</code>이다. 해당 구현에서는 조회 유형에 따라 그룹 조회 분기로 진입하고, <code>getgrouplist2()</code> 계열의 함수를 호출한다.<br><br></p>
+<p><img src="/images/3313_260926_image7.png" alt="그림 7. ENTRY_TYPE_QUERIED 요청을 처리하는 그룹 목록 생성 분기"></p>
+<center><span style="font-size: 90%;">그림 7. [ENTRY_TYPE_QUERIED 요청을 처리하는 그룹 목록 생성 분기]</span><br><span style="font-size: 70%;"></span></center><br>
+
+<p>그림 7은 <code>make_gidlist_item()</code>에서 그룹 목록의 출처를 결정하는 두 분기를 보여준다. type이 <code>ENTRY_TYPE_QUERIED</code>가 아니고 gids 또는 gidstrs가 전달된 경우에는 제공된 그룹 목록을 사용한다. 반대로 해당 조건을 만족하지 않으면 <code>ENTRY_TYPE_QUERIED</code>로 설정하고 <code>getgrouplist2()</code>를 호출하여 그룹 데이터베이스를 조회한다. 화면에서 생략된 두 코드 구간 사이에는 전달된 GID를 변환하고 메모리를 할당하는 코드가 포함되어 있다.<br><br></p>
+<h2 id="3-5-libc와-NSS-처리로의-연결"><a href="#3-5-libc와-NSS-처리로의-연결" class="headerlink" title="3.5. libc와 NSS 처리로의 연결"></a>3.5. libc와 NSS 처리로의 연결</h2><p><img src="/images/3313_260926_image7.png" alt="그림 8. 현재 빌드의 getgrouplist() 관련 기능 매크로 설정"></p>
+<center><span style="font-size: 90%;">그림 8. [현재 빌드의 getgrouplist() 관련 기능 매크로 설정]</span><br><span style="font-size: 70%;"></span></center><br>
+<br>
+
+<p><img src="/images/3313_260926_image9.png" alt="그림 9. 현재 빌드에서 선택되는 getgrouplist() 기반 구현"></p>
+<center><span style="font-size: 90%;">그림 9. [현재 빌드에서 선택되는 getgrouplist() 기반 구현]</span><br><span style="font-size: 70%;"></span></center><br>
+
+<p>이 설정에 따라 <code>sudo_getgrouplist2_v1()</code>은 libc의 <code>getgrouplist()</code>를 사용한다. 그룹 배열이 이미 준비되어 있으면 [1]에서 바로 호출하고, 배열이 준비되지 않았으면 필요한 공간을 할당한 뒤 [2]에서 다시 호출한다.</p>
+<p>컨테이너에서 확인한 glibc 버전은 2.39이다. upstream glibc 2.39의 <code>nss/initgroups.c</code>에서는 <code>getgrouplist()</code>가 <code>internal_getgrouplist()</code>로 이어진다. nscd를 통해 결과를 얻어 반환하는 경우를 제외한 경로에서는 <code>__nss_database_get()</code>을 통해 initgroups 또는 group의 NSS 설정을 가져온다(Free Software Foundation, 2024).</p>
+<p>분석한 호출 관계는 다음과 같다.</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line">set_cmnd_path()</span><br><span class="line">  → pivot_root()</span><br><span class="line">    → chroot()</span><br><span class="line">  → resolve_cmnd()</span><br><span class="line">    → set_perms(PERM_RUNAS)</span><br><span class="line">      → runas_setgroups()</span><br><span class="line">        → runas_getgroups()</span><br><span class="line">          → sudo_get_gidlist()</span><br><span class="line">            → sudo_make_gidlist_item()</span><br><span class="line">              → sudo_getgrouplist2_v1()</span><br><span class="line">                → getgrouplist()</span><br></pre></td></tr></table></figure>
+
+<p>이 흐름은 소스와 빌드 설정으로 확인한 조건부 호출 경로이다. 개별 PoC 실행에서 모든 분기가 실제로 수행되었음을 의미하지는 않는다.<br><br></p>
+<h2 id="3-6-신뢰-경계-위반"><a href="#3-6-신뢰-경계-위반" class="headerlink" title="3.6. 신뢰 경계 위반"></a>3.6. 신뢰 경계 위반</h2><p>핵심 문제는 명령 경로를 처리하기 위해 사용자가 지정한 디렉터리를 프로세스 전체의 루트로 적용했다는 점이다. 이 변경은 명령 파일의 경로뿐 아니라 이후 참조하는 설정 파일의 경로에도 영향을 줄 수 있다.</p>
+<p>공식 패치 설명은 루트 변경 이후의 passwd&#x2F;group 조회와 공격자가 작성한 <code>nsswitch.conf</code>를 통한 공유 라이브러리 로드를 연결하여 취약점을 설명한다(Sudo Project, n.d.-b).</p>
+<p>따라서 취약점의 근본 원인은 높은 권한의 프로세스가 사용자 제어 경로를 자신의 설정 참조 환경에 반영할 수 있었다는 데 있다. NSS 설정을 읽는 과정과 개별 모듈을 로드하는 과정은 구분해야 하며, 본 분석에서는 두 사건의 정확한 실행 시점을 동적 추적으로 확정하지 않았다.</p>
+<p>앞서 분석한 그룹 조회 경로는 루트가 변경된 상태에서 NSS 설정을 참조할 수 있는 조건부 호출 경로이다. 한편 사용한 공개 PoC는 <code>nsswitch.conf</code>의 passwd 항목을 변경하며, 발견자가 공개한 스택 추적에서는 PAM 계정 검사 중 사용자 정보 조회를 거쳐 NSS 공유 라이브러리가 로드되는 경로가 제시된다(Mirch, 2025). 따라서 그룹 조회 경로와 실제 라이브러리 로드 경로를 동일하게 해석해서는 안 된다. 본 실험에서는 권한 상승 결과를 확인했으며, 해당 스택 추적을 직접 수집하지는 않았다.<br><br><br></p>
+<h1 id="4-공개-PoC-분석"><a href="#4-공개-PoC-분석" class="headerlink" title="4. 공개 PoC 분석"></a>4. 공개 PoC 분석</h1><p>공개 PoC는 공격자가 제어하는 작업 디렉터리에 chroot용 설정과 공유 라이브러리를 준비한다.</p>
+<p>참고한 스크립트에서 주요 파일의 상대적 위치는 다음과 같다.</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">STAGE/</span><br><span class="line">├── woot/</span><br><span class="line">│   └── etc/</span><br><span class="line">│       ├── nsswitch.conf</span><br><span class="line">│       └── group</span><br><span class="line">├── libnss_/</span><br><span class="line">│   └── woot1337.so.2</span><br><span class="line">└── woot1337.c</span><br></pre></td></tr></table></figure>
+
+<p>PoC는 공격자가 제어하는 임시 작업 디렉터리 STAGE를 생성하고 그곳으로 이동한다. woot는 sudo -R에 전달되는 임시 루트이며, <code>woot/etc/nsswitch.conf</code>에 작성된 <code>passwd: /woot1337</code> 설정은 프로세스의 루트가 woot로 변경된 동안 공격자가 지정한 NSS 서비스를 참조하도록 만든다.</p>
+<p>glibc는 NSS 모듈을 로드할 때 설정에 적힌 서비스 이름을 libnss_%s.so%s 형식에 대입하여 라이브러리 이름을 생성한다. 정상적인 경우 서비스 이름이 files이면 <code>libnss_files.so.2</code>가 생성되고 이 문자열에는 &#x2F;가 없으므로 <code>dlopen()</code>은 이를 soname[^1]으로 취급하여 시스템의 라이브러리 검색 경로에서 찾는다.</p>
+<p>PoC 가 지정한 서비스 이름은 &#x2F;woot1337 이다. 따라서 생성되는 문자열은 <code>libnss_/woot1337.so.2</code> 가 되어 중간에 &#x2F; 가 포함된다. <code>dlopen()</code> 은 인자에 &#x2F; 가 포함되면 soname 이 아니라 경로명으로 해석하며, 이 문자열은 &#x2F; 로 시작하지 않으므로 현재 작업 디렉터리를 기준으로 하는 상대 경로가 된다. 즉 서비스 이름에 &#x2F; 를 넣어 라이브러리 검색 경로를 우회하고 로드 대상을 공격자가 지정한 위치로 돌리는 것이다.</p>
+<p>한편 <code>pivot_root()</code> 는 변경 전의 루트와 작업 디렉터리를 파일 디스크립터로 저장해 두었다가 <code>unpivot_root()</code> 에서 복원한다. 복원 이후의 작업 디렉터리는 sudo 를 실행한 STAGE 이므로, 위 상대 경로는 <code>STAGE/libnss_/woot1337.so.2</code> 로 해석된다.</p>
+<p>따라서 NSS 설정 파일은 변경된 루트에서 읽을 수 있도록 <code>woot/etc</code>에 배치하고, 실행할 공유 라이브러리는 루트 복원 후 접근할 수 있도록 woot 외부의 <code>STAGE/libnss_</code>에 배치한다. 이러한 경로 분리는 공격자가 작성한 공유 라이브러리가 임시 chroot 외부에서 root 권한으로 로드되도록 만드는 PoC의 핵심이다 (Mirch, 2025; pr0v3rbs, n.d.).<br><br></p>
+<p><img src="/images/3313_260926_image10.png" alt="그림 10. 공개 PoC의 NSS 설정 및 공유 라이브러리 생성 위치"></p>
+<center><span style="font-size: 90%;">그림 10. [공개 PoC의 NSS 설정 및 공유 라이브러리 생성 위치]</span><br><span style="font-size: 70%;"></span></center><br>
+
+<p>PoC의 각 구성 요소는 다음 역할을 수행한다.</p>
+<table>
+<thead>
+<tr>
+<th align="center">구성 요소</th>
+<th align="left"><strong>역할</strong></th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="center"><strong>woot&#x2F;etc&#x2F;nsswitch.conf</strong></td>
+<td align="left">공격자가 선택한 NSS 서비스를 설정</td>
+</tr>
+<tr>
+<td align="center"><strong>공유 라이브러리</strong></td>
+<td align="left">로드 시 실행되는 초기화 코드 포함</td>
+</tr>
+<tr>
+<td align="center"><strong>-R 옵션</strong></td>
+<td align="left">공격자가 제어하는 루트 경로 전달</td>
+</tr>
+<tr>
+<td align="center"><strong>실행 전후 권한 확인</strong></td>
+<td align="left">권한 상승 결과 확인</td>
+</tr>
+</tbody></table>
+<p>PoC의 실행 결과만으로 NSS 설정 읽기와 라이브러리 로드의 세부 시점을 모두 알 수는 없다. 따라서 파일 구성과 초기화 코드의 역할은 스크립트 분석으로, 권한 상승 여부는 실험 출력으로 구분하여 해석하였다.</p>
+<p>[^1]: soname은 공유 라이브러리를 식별하기 위해 사용하는 이름으로, 경로 구분자(&#x2F;)가 없는 경우 동적 로더가 기본 라이브러리 검색 경로에서 해당 라이브러리를 탐색한다.<br><br><br></p>
+<h1 id="5-재현-환경-및-결과"><a href="#5-재현-환경-및-결과" class="headerlink" title="5. 재현 환경 및 결과"></a>5. 재현 환경 및 결과</h1><p>기존 재현 실험은 개인 Ubuntu VM 내부의 Docker 컨테이너에서 수행하였다. 취약 sudo는 Ubuntu 24.04 기반 컨테이너에 구성하였다.</p>
+<table>
+<thead>
+<tr>
+<th align="center">항목</th>
+<th align="left"><strong>실습 환경</strong></th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="center"><strong>VM</strong></td>
+<td align="left">Ubuntu Server 22.04.5 ARM</td>
+</tr>
+<tr>
+<td align="center"><strong>컨테이너 기반 환경</strong></td>
+<td align="left">Ubuntu 24.04</td>
+</tr>
+<tr>
+<td align="center"><strong>취약 sudo</strong></td>
+<td align="left">1.9.16p2</td>
+</tr>
+<tr>
+<td align="center"><strong>실행 계정</strong></td>
+<td align="left">일반 사용자 pwn</td>
+</tr>
+<tr>
+<td align="center"><strong>실행 범위</strong></td>
+<td align="left">Docker 컨테이너 내부</td>
+</tr>
+</tbody></table>
+<br>
+
+<p><img src="/images/3313_260926_image11.png" alt="그림 11. sudo 1.9.16p2와 PoC 실행 전 일반 사용자 권한 확인"></p>
+<center><span style="font-size: 90%;">그림 11. [sudo 1.9.16p2와 PoC 실행 전 일반 사용자 권한 확인]</span><br><span style="font-size: 70%;"></span></center><br>
+
+<p>기존 실험에서 PoC 실행 전 계정은 uid&#x3D;1001인 일반 사용자였다. PoC 실행 이후에는 <code>uid=0(root), gid=0(root)</code>가 출력되어 컨테이너 내부에서 권한 상승이 발생했음을 확인하였다.<br><br></p>
+<p><img src="/images/3313_260926_image12.png" alt="그림 12. PoC 실행 후 컨테이너 내부 root 권한 획득 결과"></p>
+<center><span style="font-size: 90%;">그림 12. [PoC 실행 후 컨테이너 내부 root 권한 획득 결과]</span><br><span style="font-size: 70%;"></span></center><br>
+
+<p>PoC 실행 후 id 출력에서 <code>uid=0(root), gid=0(root)</code>를 확인하였다. 이 결과는 해당 Docker 컨테이너 내부의 권한 상승을 보여주며, VM 또는 호스트 권한 획득을 입증하는 결과로 해석하지 않는다.<br><br><br></p>
+<h1 id="6-패치-분석"><a href="#6-패치-분석" class="headerlink" title="6. 패치 분석"></a>6. 패치 분석</h1><h2 id="6-1-패치-전후의-처리-방식"><a href="#6-1-패치-전후의-처리-방식" class="headerlink" title="6.1. 패치 전후의 처리 방식"></a>6.1. 패치 전후의 처리 방식</h2><p>공식 패치는 명령 경로 처리 과정에서 실제 루트를 전환하던 방식을 제거하고, 지정된 루트 경로를 명령 경로 앞에 붙이는 방식으로 변경하였다.</p>
+<table>
+<thead>
+<tr>
+<th align="center">구분</th>
+<th align="left"><strong>패치 전</strong></th>
+<th align="left"><strong>패치 후</strong></th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="center"><strong>명령 경로 처리</strong></td>
+<td align="left">실제 루트 변경 후 탐색</td>
+<td align="left">지정된 루트를 경로 인자로 전달</td>
+</tr>
+<tr>
+<td align="center"><strong>resolve_cmnd()</strong></td>
+<td align="left">기존 인자 4개</td>
+<td align="left">runchroot를 포함한 인자 5개</td>
+</tr>
+<tr>
+<td align="center"><strong>파일 검사</strong></td>
+<td align="left">chroot된 루트 기준 경로 탐색</td>
+<td align="left">결합한 경로를 검사</td>
+</tr>
+<tr>
+<td align="center"><strong>NSS에 대한 영향</strong></td>
+<td align="left">루트 변경이 설정 참조에 영향 가능</td>
+<td align="left">해당 경로 검사에서 실제 루트 유지</td>
+</tr>
+</tbody></table>
+<br>
+
+<h2 id="6-2-set-cmnd-path-의-변경"><a href="#6-2-set-cmnd-path-의-변경" class="headerlink" title="6.2. set_cmnd_path()의 변경"></a>6.2. set_cmnd_path()의 변경</h2><p><code>plugins/sudoers/sudoers.c</code>의 <code>set_cmnd_path()</code>에서는 <code>pivot_root()</code>와 <code>unpivot_root()</code>호출이 제거되었다. 대신 runchroot를 <code>resolve_cmnd()</code>의 인자로 전달하도록 변경되었다.</p>
+<p><img src="/images/3313_260926_image13.png" alt="그림 13. set_cmnd_path()에서 실제 루트 전환을 제거한 패치"></p>
+<center><span style="font-size: 90%;">그림 13. [set_cmnd_path()에서 실제 루트 전환을 제거한 패치]</span><br><span style="font-size: 70%;"></span></center><br>
+
+<p>이 변경으로 명령 경로를 결정하는 동안 프로세스의 루트 디렉터리가 사용자가 지정한 chroot 디렉터리로 실제 변경되지 않는다. 따라서 경로 탐색 이후의 NSS 조회가 사용자 제어 디렉터리의 <code>nsswitch.conf</code>를 읽고, 그 설정이 지정한 공격자 제어 공유 라이브러리를 로드하는 공격 경로를 차단한다.<br><br></p>
+<h2 id="6-3-경로-인자-전달과-파일-검사"><a href="#6-3-경로-인자-전달과-파일-검사" class="headerlink" title="6.3. 경로 인자 전달과 파일 검사"></a>6.3. 경로 인자 전달과 파일 검사</h2><p>패치로 <code>resolve_cmnd()</code>의 함수 시그니처에 runchroot 매개변수가 추가되었다. 그림 13의 위쪽 코드는 <code>resolve_cmnd()</code>가 전달받은 runchroot를 <code>find_path()</code>에 넘기는 부분이며, 아래쪽 코드는 <code>find_path()</code>가 다시 이 값을 <code>cmnd_allowed()</code>에 전달하는 부분이다. 이후 runchroot는 최종 경로 검사 함수인 <code>sudo_goodpath()</code>까지 전달되어 실제 루트를 변경하지 않고 지정된 루트를 기준으로 파일을 검사하는 데 사용된다.</p>
+<p><img src="/images/3313_260926_image14.png" alt="그림 14. 하위 경로 검사 함수로 전달되는 runchroot 인자"></p>
+<center><span style="font-size: 90%;">그림 14. [하위 경로 검사 함수로 전달되는 runchroot 인자]</span><br><span style="font-size: 70%;"></span></center><br>
+<br>
+
+<p><img src="/images/3313_260926_image15.png" alt="그림 15. 실제 chroot 없이 결합 경로를 검사하는 sudo_goodpath()"></p>
+<center><span style="font-size: 90%;">그림 15. [하위 경로 검사 함수로 전달되는 runchroot 인자]</span><br><span style="font-size: 70%;"></span></center><br> 
+
+<p>예를 들어 지정된 루트가 <code>/srv/rootfs</code>이고 검사 대상 경로가 <code>/usr/bin/example</code>이라면 <code>/srv/rootfs/usr/bin/example</code>을 검사한다. 이 과정에서는 프로세스의 실제 루트 디렉터리가 변경되지 않는다(Sudo Project, n.d.-a).<br><br></p>
+<h2 id="6-4-패치가-공격-경로를-차단하는-이유"><a href="#6-4-패치가-공격-경로를-차단하는-이유" class="headerlink" title="6.4. 패치가 공격 경로를 차단하는 이유"></a>6.4. 패치가 공격 경로를 차단하는 이유</h2><p>패치 이후에는 사용자 지정 루트가 명령 파일 경로의 검사에 사용되는 데이터로 전달된다. 기존처럼 프로세스 전체의 루트로 적용되지 않으므로, 해당 경로 처리로 인해 NSS 설정의 기준 경로까지 전환되는 문제가 차단된다.</p>
+<p>pivot.c와 pivot.h도 공식 패치에서 제거되었다. 다만 이 변경을 sudo의 모든 <code>chroot()</code> 사용이 사라졌다는 의미로 해석해서는 안 된다. 분석 대상은 명령 경로 탐색 및 매칭 과정의 루트 전환이다.</p>
+<p>또한 공식 커밋은 경로에 포함된 심볼릭 링크 처리의 한계를 명시한다. 따라서 패치의 효과는 해당 권한 상승 원인을 제거한 것으로 설명하며, 모든 경로 처리 문제가 해결되었다고 확대하지 않는다(Sudo Project, n.d.-b).<br><br><br></p>
+<h1 id="7-대응-방안"><a href="#7-대응-방안" class="headerlink" title="7. 대응 방안"></a>7. 대응 방안</h1><p>기본 대응은 취약점 수정이 반영된 sudo 패키지를 사용하는 것이다. 운영 환경에서는 배포판이 제공하는 보안 업데이트와 패키지 수정 내역을 기준으로 적용 여부를 확인해야 한다.</p>
+<p>모니터링에서는 사용자 쓰기 가능 경로에 생성된 NSS 설정 파일과 의심스러운 공유 라이브러리, 비정상적인 chroot 옵션 사용을 함께 살펴볼 수 있다. 다만 특정 파일이나 로그 항목 하나만으로 악용 여부를 확정해서는 안 된다.</p>
+<p>본 사례는 명령 경로 처리 중의 루트 변경이 사용자·그룹 조회 환경에 영향을 줄 수 있음을 보여준다. 분석 과정에서는 경로 변경, 권한 설정, 정보 조회, 라이브러리 로드를 각각 구분하고 호출 순서와 조건을 확인하는 것이 중요하다.<br><br><br></p>
+<h1 id="8-참고-문헌"><a href="#8-참고-문헌" class="headerlink" title="8. 참고 문헌"></a>8. 참고 문헌</h1><ul>
+<li>Free Software Foundation. (2024). initgroups.c (glibc 2.39) [소스 코드]. GitHub.<br><span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL2JtaW5vci9nbGliYy9ibG9iL2dsaWJjLTIuMzkvbnNzL2luaXRncm91cHMuYw==">https://github.com/bminor/glibc/blob/glibc-2.39/nss/initgroups.c</span></li>
+<li>Mirch, R. (2025, June 30). Sudo chroot elevation of privilege. Stratascale.<br><span class="exturl" data-url="aHR0cHM6Ly93d3cuc3RyYXRhc2NhbGUuY29tL3Jlc291cmNlL2N2ZS0yMDI1LTMyNDYzLXN1ZG8tY2hyb290LWVsZXZhdGlvbi1vZi1wcml2aWxlZ2Uv">https://www.stratascale.com/resource/cve-2025-32463-sudo-chroot-elevation-of-privilege/</span></li>
+<li>pr0v3rbs. (n.d.). CVE-2025-32463_chwoot [소스 코드 저장소]. GitHub.<br><span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL3ByMHYzcmJzL0NWRS0yMDI1LTMyNDYzX2Nod29vdA==">https://github.com/pr0v3rbs/CVE-2025-32463_chwoot</span></li>
+<li>Sudo Project. (n.d.-a). goodpath.c (v1.9.17p1) [소스 코드]. GitHub.<br><span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL3N1ZG8tcHJvamVjdC9zdWRvL2Jsb2IvdjEuOS4xN3AxL3BsdWdpbnMvc3Vkb2Vycy9nb29kcGF0aC5j">https://github.com/sudo-project/sudo/blob/v1.9.17p1/plugins/sudoers/goodpath.c</span></li>
+<li>Sudo Project. (n.d.-b). Revert pivot_root and go back to prepending the new root directory [Git 커밋]. GitHub.<br><span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL3N1ZG8tcHJvamVjdC9zdWRvL2NvbW1pdC9mZGFmYzJjZWIzNjM4MmIwN2U2MDRjMGYzOTkwM2Q1NmJlZjU0MDE2">https://github.com/sudo-project/sudo/commit/fdafc2ceb36382b07e604c0f39903d56bef54016</span></li>
+<li>Sudo Project. (n.d.-c). sudo (v1.9.16p2) [소스 코드]. GitHub.<br><span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL3N1ZG8tcHJvamVjdC9zdWRvL3RyZWUvdjEuOS4xNnAy">https://github.com/sudo-project/sudo/tree/v1.9.16p2</span></li>
+</ul>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/CVE/" rel="tag"># CVE</a>
+              <a href="/tags/%EC%B7%A8%EC%95%BD%EC%A0%90/" rel="tag"># 취약점</a>
+              <a href="/tags/sudo/" rel="tag"># sudo</a>
+              <a href="/tags/NSS-%EC%84%A4%EC%A0%95/" rel="tag"># NSS 설정</a>
+              <a href="/tags/%EB%A1%9C%EC%BB%AC-%EA%B6%8C%ED%95%9C-%EC%83%81%EC%8A%B9/" rel="tag"># 로컬 권한 상승</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/08/28/3312_260828/" rel="prev" title="[SEED 8월호] CVE-2024-46538: pfSense Interface Groups 저장형 XSS 취약점">
+                  <i class="fa fa-angle-left"></i> [SEED 8월호] CVE-2024-46538: pfSense Interface Groups 저장형 XSS 취약점
+                </a>
+            </div>
+            <div class="post-nav-item">
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy;
+    
+      2024 – <span itemprop="copyrightYear">2026</span>
+    
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">SWING</span>
+  </div>
+  <div class="powered-by">Powered by <span class="exturl" data-url="aHR0cHM6Ly9oZXhvLmlv">Hexo</span> & <span class="exturl" data-url="aHR0cHM6Ly90aGVtZS1uZXh0LmpzLm9yZy9tdXNlLw==">NexT.Muse</span>
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="Back to top">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js" integrity="sha256-XL2inqUJaslATFnHdJOi9GfQ60on8Wx1C2H8DYiN1xY=" crossorigin="anonymous"></script>
+<script src="/js/comments.js"></script><script src="/js/utils.js"></script><script src="/js/motion.js"></script><script src="/js/schemes/muse.js"></script><script src="/js/sidebar.js"></script><script src="/js/next-boot.js"></script>
+
+  
+
+
+
+
+
+
+  
+
+
+
+
+
+</body>
+</html>
