@@ -114,7 +114,7 @@
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
-          <span class="site-state-item-count">48</span>
+          <span class="site-state-item-count">49</span>
           <span class="site-state-item-name">posts</span>
         </a>
       </div>
@@ -125,7 +125,7 @@
       </div>
       <div class="site-state-item site-state-tags">
           <a href="/tags/">
-        <span class="site-state-item-count">90</span>
+        <span class="site-state-item-count">94</span>
         <span class="site-state-item-name">tags</span></a>
       </div>
   </nav>
@@ -165,6 +165,98 @@
     </div>
 
     <div class="main-inner index posts-expand">
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://log.swuswing.com/2026/10/30/3314_261030/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="SWING">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="SW1NGL0G">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="undefined | SW1NGL0G">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/2026/10/30/3314_261030/" class="post-title-link" itemprop="url">[SEED 10월호] CVE-2025-2294: Kubio AI Page Builder의 Local File Inclusion(LFI) 취약점</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="far fa-user"></i>
+    </span>
+    <span class="post-meta-item-text">author: hyeonn</span>
+  </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-10-30 00:00:00" itemprop="dateCreated datePublished" datetime="2026-10-30T00:00:00+09:00">2026-10-30</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/S-E-E-D-series/" itemprop="url" rel="index"><span itemprop="name">S.E.E.D. series</span></a>
+        </span>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <h1 id="1-CVE-설명"><a href="#1-CVE-설명" class="headerlink" title="1. CVE 설명"></a>1. CVE 설명</h1><p>Kubio AI Page Builder는 WordPress에서 사용자들이 웹사이트를 제작할 수 있도록 제공되는 페이지 빌더 플러그인이다. 해당 플러그인을 사용하면 사용자는 코딩 없이도 블록과 섹션을 이용해 페이지를 구성할 수 있으며, 헤더·푸터·사이드바 같은 사이트의 템플릿을 편집할 수 있다.</p>
+<p>CVE-2025-2294는 Kubio AI Page Builder 2.5.1 이하 버전에서 발생하는 Local File Inclusion(LFI) 취약점이다. <code>kubio_hybrid_theme_load_template</code> 함수에서 외부 요청으로 전달된 템플릿 값을 적절하게 제한하지 않고, 템플릿을 찾는 과정에 사용하기 때문에 발생한다. 인증되지 않은 공격자가 경로 순회 등을 이용해 서버의 임의 파일을 템플릿으로 지정할 수 있으며, 이를 통해 민감한 파일의 내용이 노출될 수 있다. 또한 PHP 코드가 포함된 파일을 대상으로 하는 경우 원격 코드 실행으로 이어질 수 있다.</p>
+          <!--noindex-->
+            <div class="post-button">
+              <a class="btn" href="/2026/10/30/3314_261030/#more" rel="contents">
+                Read more &raquo;
+              </a>
+            </div>
+          <!--/noindex-->
+        
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
 
     
 
@@ -970,97 +1062,6 @@
           <!--noindex-->
             <div class="post-button">
               <a class="btn" href="/2026/01/14/323307_260114/#more" rel="contents">
-                Read more &raquo;
-              </a>
-            </div>
-          <!--/noindex-->
-        
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://log.swuswing.com/2026/01/14/3213_260114/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="SWING">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="SW1NGL0G">
-      <meta itemprop="description" content="">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content="undefined | SW1NGL0G">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/2026/01/14/3213_260114/" class="post-title-link" itemprop="url">[2026 SWING magazine] 퍼징의 개념, 구현 그리고 취약점 분석까지</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-  <span class="post-meta-item">
-    <span class="post-meta-item-icon">
-      <i class="far fa-user"></i>
-    </span>
-    <span class="post-meta-item-text">author: zzing(teatree)</span>
-  </span>
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">Posted on</span>
-
-      <time title="Created: 2026-01-14 02:00:00" itemprop="dateCreated datePublished" datetime="2026-01-14T02:00:00+09:00">2026-01-14</time>
-    </span>
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-folder"></i>
-      </span>
-      <span class="post-meta-item-text">In</span>
-        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
-          <a href="/categories/SWING-%EC%B9%BC%EB%9F%BC-%EB%AA%A8%EC%95%84%EB%B3%B4%EA%B8%B0-series/" itemprop="url" rel="index"><span itemprop="name">SWING 칼럼 모아보기 series</span></a>
-        </span>
-    </span>
-
-  
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <h1 id="Fuzzing의-개념과-역사"><a href="#Fuzzing의-개념과-역사" class="headerlink" title="Fuzzing의 개념과 역사"></a>Fuzzing의 개념과 역사</h1><h2 id="Fuzzing의-기본-원리"><a href="#Fuzzing의-기본-원리" class="headerlink" title="Fuzzing의 기본 원리"></a>Fuzzing의 기본 원리</h2><h3 id="Fuzzing의-정의"><a href="#Fuzzing의-정의" class="headerlink" title="Fuzzing의 정의"></a>Fuzzing의 정의</h3><p>Fuzzing(퍼징) 또는 Fuzz Testing은 보안 취약점을 찾기 위한 자동화된 테스트 기술로 시스템에 의도적으로 잘못된 데이터나 무작위 데이터를 입력하여 비정상적인 동작(크래시, 무한 루프, 예외, 메모리 누수 등)이 발생하는지 확인하는 기술이다. 프로그램이이 복잡할수록 많은 버그와 attack surface가 생기는데 이에 대해 수동 테스트보다 퍼징은 입력을 자동으로 생성 및 변형하여 대규모의 테스트를 수행한다는 점에서 더 효율적일 수 있다. </p>
-          <!--noindex-->
-            <div class="post-button">
-              <a class="btn" href="/2026/01/14/3213_260114/#more" rel="contents">
                 Read more &raquo;
               </a>
             </div>
